@@ -14,6 +14,18 @@ means another session probably left its branch there. The worktree option
 exists to isolate from it (`.claude/rules/workflow.md`, "Concurrent sessions:
 one worktree each").
 
+## Starting in a leftover folder
+
+On Windows, `git worktree remove` deregisters a worktree but cannot delete its
+folder while a process still has it open, often the terminal or agent that
+started there. The folder stays behind, empty. A later session can open in it
+from a recent-folders list or a terminal that reopens where it was. Claude Code
+then takes that folder as the project. It reads `CLAUDE.md` from every folder
+above it, but `.claude/settings.json` only from the folder it started in, so
+none of the repository's hooks run for that session. When `worktree_dir` is
+inside the repository, git still works there, so nothing else notices. The
+only fix is to start again from the primary checkout.
+
 ## Open sessions and their age
 
 A worktree with no commit for days is either long work or a session that was
