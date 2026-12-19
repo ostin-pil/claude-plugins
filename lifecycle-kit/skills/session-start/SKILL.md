@@ -44,6 +44,10 @@ toward it. If absent, suggest broadly.
      sits on a non-`main` branch while `git worktree list` shows only that one
      checkout. Treat it as stop-and-isolate, and lead step 7 with the worktree
      option;
+   - **started in a leftover folder:** the current directory is under
+     `<worktree_dir>`, but no entry in `git worktree list` holds it. Stop:
+     say so first, ask the user to start this session again from the primary
+     checkout, and skip step 7;
    - **open sessions and their age:** for each other linked worktree, its branch
      and the age of its last commit (`git log -1 --format=%cr <branch>`). Name
      any with no commit for two days or more, since it may be abandoned.

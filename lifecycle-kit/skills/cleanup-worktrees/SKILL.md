@@ -51,6 +51,10 @@ and ask the user.
 1. `git worktree list` — list every worktree
 2. For each non-primary worktree, record: path, branch (or detached HEAD), ref
 3. `git worktree list --porcelain` if you need the machine-readable form
+4. Every folder directly under `worktree_dir` that no entry in `git worktree
+   list` holds is a **leftover folder**: a removal that deregistered the
+   worktree but could not delete the folder, which happens on Windows while a
+   process still has it open. Record whether each is empty.
 
 ### Phase 2 — Classify each worktree
 
@@ -105,6 +109,8 @@ Then list what will be removed if the user confirms:
 
 - N worktrees to `git worktree remove --force`
 - M branches to `git branch -D`
+- K empty leftover folders to `rmdir`. A leftover folder that is not empty is
+  listed and left alone, since what it holds is untracked.
 
 **Always get explicit confirmation before deleting.** Use AskUserQuestion if
 the situation is non-trivial, otherwise a direct prompt. Never auto-delete
@@ -128,7 +134,11 @@ On confirmation:
    must let `-d` verify. Never reach for `-D` without an independent
    containment proof first.
 3. `git worktree prune -v` to clear any stale admin state
-4. Leave the `worktree_dir` directory itself in place — it's ignored
+4. `rmdir <folder>` for each empty leftover folder, and for each folder step 1
+   just deregistered but could not delete. `rmdir` removes only an empty
+   folder, so it cannot lose work. If it fails because a process holds the
+   folder, report the folder and move on. Never `rm -r`.
+5. Leave the `worktree_dir` directory itself in place — it's ignored
    via `worktree_ignore` (`.git/info/exclude` for Untype, a machine-local
    exclude that does not survive a fresh clone, so do not assume `.gitignore`
    covers it) and is reused by future agent runs
@@ -141,8 +151,8 @@ git branch               # only surviving branches
 ls .claude/worktrees/    # empty (or only kept worktrees)
 ```
 
-Report a one-line summary: `Removed N worktrees and M branches. P kept
-(reason).`
+Report a one-line summary: `Removed N worktrees, M branches and K leftover
+folders. P kept (reason).`
 
 ## Out of scope
 
