@@ -31,6 +31,9 @@ worktree_pattern: "session-{n}-{topic}"
 worktree_ignore: .git/info/exclude   # machine-local ignore, not committed
 orphan_branch_globs: ["feature/session-*", "worktree-agent-*", "fix/*"]
 
+# work items
+work_items: work
+
 # session logs
 log_dir: sessions
 log_archive: sessions/archive
@@ -45,7 +48,8 @@ build_commands: none                 # no compile step (Python + shell repo)
 test_commands:
   - uv run --with pytest --with ./prose-mint python -m pytest prose-mint/tests
   - sh lifecycle-kit/tests/name-session-test.sh
-  - shellcheck lifecycle-kit/hooks/*.sh lifecycle-kit/tests/*.sh knowledge-kit/bin/*.sh
+  - sh lifecycle-kit/tests/items-test.sh
+  - shellcheck lifecycle-kit/bin/*.sh lifecycle-kit/hooks/*.sh lifecycle-kit/tests/*.sh knowledge-kit/bin/*.sh
 
 # merge
 merge_strategy: merge                # gh pr merge --merge; alternatives: squash | rebase
