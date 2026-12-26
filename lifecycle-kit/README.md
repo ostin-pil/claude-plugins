@@ -93,6 +93,16 @@ about setup nobody asked for. The skills raise the missing-manifest message
 themselves when one is actually invoked, and offer to write the manifest from the
 template.
 
+A `UserPromptSubmit` hook (`hooks/name-session.sh`) titles each Claude Code
+session after its branch, so the `/resume` picker shows `session-12-search`
+where it used to show another "Session start briefing". It reads the branch from
+the session's current folder and matches it against `branch_pattern`, which needs
+a `{n}`. The title appears at the first prompt after the branch is created, and a
+session that moves on to a second branch adds it (`session-12-search +
+13-export`). It names a session only for a branch that session created, and it
+never replaces a title you set with `/rename`. A session whose current folder
+stays outside its worktree keeps the title Claude Code gave it.
+
 ## Bundled rules
 
 The skills encode the lifecycle invariants directly (one PR per session, never

@@ -44,7 +44,8 @@ code_globs: ["prose-mint/**/*.py", "prose-mint/bin/*", "**/*.sh", "knowledge-kit
 build_commands: none                 # no compile step (Python + shell repo)
 test_commands:
   - uv run --with pytest --with ./prose-mint python -m pytest prose-mint/tests
-  - shellcheck lifecycle-kit/hooks/*.sh knowledge-kit/bin/*.sh
+  - sh lifecycle-kit/tests/name-session-test.sh
+  - shellcheck lifecycle-kit/hooks/*.sh lifecycle-kit/tests/*.sh knowledge-kit/bin/*.sh
 
 # merge
 merge_strategy: merge                # gh pr merge --merge; alternatives: squash | rebase
