@@ -48,7 +48,8 @@ LICENSE                             # MIT
 lifecycle-kit/
   .claude-plugin/plugin.json
   skills/<six>/SKILL.md
-  hooks/hooks.json + validate-manifest.sh
+  hooks/hooks.json + validate-manifest.sh + name-session.sh
+  tests/                            # shell cases for the hooks
   rules/workflow.md                 # bundled invariants (zero companion files)
   lifecycle-manifest.template.md
   examples/untype-manifest.md
