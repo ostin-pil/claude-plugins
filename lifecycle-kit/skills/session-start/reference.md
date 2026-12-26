@@ -38,6 +38,15 @@ The latest log is read for its next steps, build status and commit anchor.
 Reading it whole spends the session's context on narrative the briefing does
 not print, on every session start.
 
+## Work items and the branch that takes them
+
+An item is taken while a live session branch carries its topic. There is no lock
+file, so there is nothing to give back when a session dies: the branch is merged,
+or deleted, and the item is ready again. It also means a topic typed differently
+does not take the item, which is why the skill uses the printed topic exactly.
+The items are read from the integration ref, because the local `main` a session
+starts on may be behind it.
+
 ## Re-read before asking
 
 Steps 2 to 6 are minutes of reading, so step 1's fetch is that stale when step

@@ -21,7 +21,7 @@ and the marketplace's `ADOPTING.md` carries a setup prompt.
 
 A key in `code font` (`log_glob`, `log_dir`, `log_pattern`, `log_index`,
 `log_archive`, `branch_pattern`, `worktree_dir`, `worktree_pattern`,
-`issues_file`, `plan_doc`, `claim_command`) means that key's manifest value, and
+`issues_file`, `plan_doc`, `claim_command`, `work_items`) means that key's manifest value, and
 a `<key>` placeholder in a command is replaced by it before running. Prose that
 says `main`, `origin/main` or `feature/*` means the project's own values.
 
@@ -74,6 +74,11 @@ toward it. If absent, suggest broadly.
 4. **Open follow-ups.** The log's `## What's next`, plus entries in
    `issues_file` (unless `none`) whose status is not Resolved or Closed. Read
    `issues_file` by its status lines or section headers, not in full. Dedupe.
+   If `work_items` is set and not `none`, the items are the main list. Run
+   `lifecycle-items.sh list --ref <integration_ref>` (in this plugin's `bin/`,
+   on `PATH`), adding the thread's name if `$ARGUMENTS` names one. It prints
+   id, topic, status, age in days and title in the project's order, and the
+   counts on stderr. If it fails, say so; never report that as no items.
 
 5. **`plan_doc`** (unless `none`): skim it only if a follow-up refers to it,
    to disambiguate. Don't quote it.
@@ -84,9 +89,12 @@ toward it. If absent, suggest broadly.
    - **Shipped since the last log:** step 3's commits, or "no commits since
      last log".
    - **Uncommitted work:** dirty files, or "clean tree".
-   - **Open follow-ups:** step 4's list.
+   - **Open follow-ups:** step 4's list. Of the work items, show the counts,
+     the first five that are ready, and any taken; not the rest.
    - **Suggested next slice:** one or two picks with a one-line reason each,
-     biased by `$ARGUMENTS`, phrased as a recommendation.
+     biased by `$ARGUMENTS`, phrased as a recommendation. With work items, the
+     first pick is the first ready one, unless `$ARGUMENTS` asks for other work.
+     Read the picked item's file (`git show <integration_ref>:<path>`).
 
    If the latest log is several days old and `git log` shows much since, say the
    "what's next" list may be outdated.
@@ -115,8 +123,9 @@ toward it. If absent, suggest broadly.
    workstreams may share `N` with distinct suffixes, so a session's identity is
    its log file name.
 
-   Derive a one-word `<topic>` slug from `$ARGUMENTS` or the picked slice, then
-   ask with `AskUserQuestion` how to open the session:
+   Derive a one-word `<topic>` slug from `$ARGUMENTS` or the picked slice. For a
+   work item, `<topic>` is exactly the topic `lifecycle-items.sh` printed: the
+   branch carrying it is what marks the item taken. Then ask with `AskUserQuestion` how to open the session:
    - **New feature branch (default):** `git fetch <remote>` then
      `git switch -c <branch_pattern> <integration_ref>`.
    - **New worktree (isolated or parallel work):** `git fetch <remote>` then
@@ -131,7 +140,9 @@ toward it. If absent, suggest broadly.
 
    **The claim is the create.** `N` was read before a human turn, so it may be
    stale. Immediately before creating:
-   1. re-run the two `N` checks, incrementing until both are empty;
+   1. re-run the two `N` checks, incrementing until both are empty. For a work
+      item, re-run `list` too: if it is now taken, say by which branch and stop,
+      since another `N` would only build it twice;
    2. create. `git switch -c` and `git worktree add -b` refuse an existing
       branch, atomically. Treat "already exists" as a collision: increment `N`,
       say so, and retry the create. Any other failure stops and is reported;
@@ -157,5 +168,6 @@ toward it. If absent, suggest broadly.
   when the user accepts step 7. A create refused because the branch exists may
   be retried at the next `N`, once per collision. No `git switch` to an
   existing branch, no `push`, `reset` or `merge`.
+- Work items are read here, never edited. `/session-end` files and deletes them.
 - The one project command this skill runs is `claim_command`, once, in the new
   checkout.
