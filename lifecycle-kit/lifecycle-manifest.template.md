@@ -26,8 +26,9 @@ and `log_presence_regex` to match: those encode the directory and the
 
 ## Commit messages
 
-Two commands in the kit create a commit: the session-log commit in
-`/session-end`, and the local merge under `forge: none`. Both build the message
+Three commands in the kit create a commit: the session-log commit in
+`/session-end`, the merge that brings the integration ref into a session branch
+before its gate, and the local merge under `forge: none`. All build the message
 from `commit_convention` and `commit_trailers`, so a project's own rules reach
 every commit the kit makes.
 
@@ -37,8 +38,8 @@ every commit the kit makes.
 `docs(sessions): add session 8 log for commit trailers`, and a convention with
 no prefix, `short description`, gives
 `add session 8 log for commit trailers`. The skill adds nothing the pattern does
-not name. A local merge keeps git's own subject, `Merge <branch>`, under any
-convention.
+not name. A merge keeps git's own kind of subject, `Merge <branch>` or
+`Merge <integration_ref> into <branch>`, under any convention.
 
 `commit_trailers` is either `none` or one or more `Key: value` trailer lines
 joined by ` + ` (space, plus, space). Three valid values:
@@ -88,8 +89,9 @@ that checkout. It is not run when the user chooses to stay on the current branch
 There are no placeholders: the command is in the new checkout, so it can read
 the branch name from git itself.
 
-A path claim is not the session number. The number is claimed by creating the
-branch, and a collision there is retried at the next number. A path claim that
+A path claim is not the session number. `lifecycle-sessions.sh new` takes the
+number before the branch exists, and moves to the next one if another session has
+it. A path claim that
 fails (exit status other than 0, usually because another live session holds one
 of the paths) is reported with the command's own output and left for the user.
 The skill does not retry it, does not pick another number, and does not remove

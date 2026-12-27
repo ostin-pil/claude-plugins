@@ -31,8 +31,8 @@ gh api "repos/{owner}/{repo}/pulls/$N" -X PATCH \
 # pr_state $N -> OPEN | MERGED | CLOSED
 gh pr view "$N" --json state -q .state
 
-# pr_merge $N $STRATEGY
-gh pr merge "$N" --"$STRATEGY" --delete-branch
+# pr_merge $N $STRATEGY $TIP
+gh pr merge "$N" --"$STRATEGY" --match-head-commit "$TIP" --delete-branch
 
 # pr_find_merged $BRANCH -> "<number>" | empty
 gh pr list --state merged --head "$BRANCH" --json number -q '.[0].number // empty'
