@@ -1,6 +1,6 @@
 # Stepped and puppet motion
 
-For characters drawn on twos or lower, rigid pieces that hinge (carved, cut-out, toy, marionette), and stop-motion looks. Much of this comes from a carved-puppet game's research (Cashtank's `research/20-character-animation.md` and `33-arm-swing.md`), generalised.
+For characters drawn on twos or lower, rigid pieces that hinge (carved, cut-out, toy, marionette), and stop-motion looks. Much of this comes from a carved-puppet game's research, generalised.
 
 ## Stepping
 

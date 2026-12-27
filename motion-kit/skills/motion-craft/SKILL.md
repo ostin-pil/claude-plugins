@@ -42,7 +42,7 @@ Run the scripts with `uv` so their few dependencies come with them:
 
 ```bash
 # Paths: a JSON of named points per frame (format in the script's docstring)
-uv run --with pillow python <skill>/scripts/motion_path.py paths.json --out paths.png --lag HandL:UpperArmL
+uv run --with pillow python <skill>/scripts/motion_path.py paths.json --out paths.png --lag UpperArmL:HandL
 # Reels: a contact sheet of every 2nd frame from frame 60, and an onion skin of the same
 uv run --with av --with pillow --with numpy python <skill>/scripts/motion_sheet.py walk.mp4 --out sheet.jpg --start 60 --every 2 --count 12 --onion onion.png
 ```
