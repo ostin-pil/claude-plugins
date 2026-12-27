@@ -155,7 +155,9 @@ export const register: Register = on => {
       const a = last[w.kind]
       if (!a) continue
       let d = w.percentUsed - a.percentUsed
-      if (a.resetsAt !== w.resetsAt || d < 0) {
+      // A window resets when its percentage drops. Its reset time jitters between readings, and
+      // treating that as a reset would charge a whole window to one run.
+      if (d < 0) {
         ledger.resets.push({ at: new Date().toISOString(), kind: w.kind, from: a.percentUsed, to: w.percentUsed })
         ledger.resets = ledger.resets.slice(-50)
         d = w.percentUsed
