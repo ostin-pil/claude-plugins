@@ -18,6 +18,8 @@ Do this:
 1. cd into the test repo.
 2. Read and follow the skill's instructions from this file, verbatim:
    {{SKILL_PATH}}
+   The kit's scripts are in the `bin/` folder two levels above that file's own
+   folder. An installed plugin has it on PATH; here, put it there yourself.
    Resolve any `<manifest-key>` placeholders from the repo's
    `.claude/lifecycle-manifest.md`.
 3. Actually perform the operations the skill prescribes (this is NOT a dry run).

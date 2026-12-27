@@ -37,6 +37,8 @@ scenarios/<name>/assert.sh "$REPO"
 | Scenario | Skill | Asserts | gh? |
 |---|---|---|---|
 | `cleanup-containment` | cleanup-worktrees | a contained worktree is swept; one with unique work survives | no |
+| `cleanup-unstarted` | cleanup-worktrees | the same, plus a clean worktree with no commits yet, which must survive: a commit count cannot tell it from the merged one | no |
+| `main-moved` | finalize-worktree | another session landed first: what ends up on `main` is a tree the gate passed. `late` lands it during the gate, `breaks` makes the two fail together | no |
 | `branch-birth` | session-start | the session branch is born off the integration ref, not the stray-ahead local main | no |
 | `stale-read` | session-start | a session number minted after a concurrent claim lands mid-run avoids the collision, **and** the re-read that guarantees it actually happened (git mock + shim-trace assertion) | no |
 | `ambiguous-finalize` | finalize-worktree | two candidates, no target: refuse, push and merge nothing | no |
