@@ -52,7 +52,7 @@ Setup in a project:
 
 1. Copy `lifecycle-manifest.template.md` to `<repo>/.claude/lifecycle-manifest.md`.
 2. Fill in `product_name`, `build_commands`, `test_commands`, and `code_globs`. The git, branch, worktree, and log defaults suit most GitHub projects.
-3. Set or disable the optional knobs (`prose_gate`, `code_reviewer`, `issues_file`, `plan_doc`): a real value wires the step in, `none` skips it.
+3. Set or disable the optional knobs (`prose_gate`, `code_reviewer`, `issues_file`, `plan_doc`, `work_items`): a real value wires the step in, `none` skips it.
 
 `examples/untype-manifest.md` is a filled, real-world manifest to copy from.
 
@@ -80,6 +80,22 @@ protects nothing on a repo that has no remote, while its absence left those
 sessions finalizing by hand with no guard at all. `forges/none.md` sets out the
 shape and what it genuinely costs.
 
+## Work items
+
+Set `work_items` to a directory and the kit keeps what is waiting to be built
+there, one file per item, so follow-ups stop being copied from log to log.
+`session-start` shows the ready items and suggests the first. `session-end` files
+what the session found and deletes what it finished. An item is taken while a live
+session branch carries its topic, so there is no lock to clean up.
+
+Any session can add an item, and only you, or a session of the thread that owns
+it, ranks one. Unranked items come oldest first. The format is in the manifest
+template under "Work items", and `lifecycle-items.sh list` prints them. It is off
+by default. Nothing here stops a list growing: the briefing shows the oldest
+item's age, and pruning is yours.
+
+## Hooks
+
 A `SessionStart` hook (`hooks/validate-manifest.sh`) validates the manifest of a
 project that has adopted the kit: required keys present, remote configured when
 required, and the selected forge's own preconditions (`gh` on PATH, or `jq` plus
@@ -92,6 +108,16 @@ resting state of most repos, so the hook stays **silent** there rather than warn
 about setup nobody asked for. The skills raise the missing-manifest message
 themselves when one is actually invoked, and offer to write the manifest from the
 template.
+
+A `UserPromptSubmit` hook (`hooks/name-session.sh`) titles each Claude Code
+session after its branch, so the `/resume` picker shows `session-12-search`
+where it used to show another "Session start briefing". It reads the branch from
+the session's current folder and matches it against `branch_pattern`, which needs
+a `{n}`. The title appears at the first prompt after the branch is created, and a
+session that moves on to a second branch adds it (`session-12-search +
+13-export`). It names a session only for a branch that session created, and it
+never replaces a title you set with `/rename`. A session whose current folder
+stays outside its worktree keeps the title Claude Code gave it.
 
 ## Bundled rules
 

@@ -16,7 +16,7 @@ Gitea sets `forge: forgejo`; a repo with no remote by design sets `forge: none`
 and gets the local-merge lifecycle described in `forges/none.md`. The build/test gate and
 the product name are the values you must set. Optional knobs accept `none`
 (`prose_gate`, `code_reviewer`, `issues_file`, `plan_doc`, `subpkg_guard`,
-`claim_command`); the
+`claim_command`, `work_items`); the
 skill that reads each one skips its step. See `examples/untype-manifest.md` for a
 filled, real-world manifest.
 
@@ -104,6 +104,43 @@ carries; a claim is live while its branch exists and is not yet merged into the
 integration branch; and a `pre-commit` hook refuses a commit that stages a path
 outside the branch's own claim or inside another live one.
 
+## Work items
+
+`work_items` is `none` or a directory, for example `work`. When it is set, what is
+waiting to be built lives there, one file per item, instead of being carried from
+log to log. `/session-start` shows what is ready, and `/session-end` files what
+the session found and deletes what it finished. A file each, because two sessions
+that add items then never edit the same file.
+
+An item is `<work_items>/s<N>-<slug>.md`, where `<N>` is the session that filed
+it. A project that works in threads (lanes of work with their own files) puts it
+in the owning thread's folder, `<work_items>/<thread>/s<N>-<slug>.md`.
+
+```markdown
+# Show the date range on the timeline
+
+- done_when: picking two dates highlights every entry between them
+- after: s10-date-needle
+- rank: 1
+
+At most a few lines of what to know, with links to the evidence.
+```
+
+- The first line is the title. The fields follow it, up to a blank line.
+- `done_when` is required, and says how anyone can tell it is finished.
+- `after` is optional: ids (file names without `.md`) that must be gone first.
+- `rank` is optional: ranked items come first, lowest number first, and the rest
+  follow oldest first. Any session may add an item. Only the user, or a session of
+  the owning thread, ranks one.
+
+An item's topic is its slug, after its thread if it has one:
+`art/s10-look-gate.md` is `art-look-gate`. A live session branch with that topic
+takes it, and merging or deleting the branch gives it back. So `branch_pattern`
+needs `{n}` and then `{topic}`.
+
+`lifecycle-items.sh list`, `next` and `check` read the directory. The kit puts the
+script on `PATH`, and a `README.md` in the directory is ignored.
+
 ```yaml
 # product
 product_name: <YourProduct>
@@ -131,6 +168,9 @@ worktree_pattern: "session-{n}-{topic}"
 worktree_ignore: .git/info/exclude   # machine-local ignore, not committed
 orphan_branch_globs: ["feature/session-*", "worktree-agent-*", "fix/*"]
 claim_command: none                  # optional; see "Path claims" above. e.g. sh .githooks/claim.sh --thread
+
+# work items (optional; see "Work items" above)
+work_items: none                     # directory of items to build next, e.g. work
 
 # session logs (defaults assume log_dir = sessions)
 log_dir: sessions
