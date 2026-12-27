@@ -55,30 +55,28 @@ branch to stop existing, or for the number about to be minted to be claimed by
 someone else. Everything step 6 printed is a claim about the past; step 7 is
 where it has to become true.
 
-## Why `N` is computed from three sources
+## Why `N` is counted from logs, branches and history
 
 Taking the highest log number plus one let two sessions independently pick 99,
-because nothing checked branches. A concurrent session can claim a number on a
-branch that has no log yet. The `[._]` in the log glob matches both the
-suffixless `_session_N.md` and the suffixed `_session_N_<topic>.md`; a bare
-`_N_` misses the first.
+because nothing checked branches. A concurrent session can hold a number on a
+branch that has no log yet, and a merged one may have no branch any more.
 
-## Why the claim is the create
+## Why a script takes the number
 
-The pre-flight is a read, and the read goes stale the moment the question is
-put to the user: the re-read happens before `AskUserQuestion` and the branch is
-created after it, so `N` is trusted across a full human turn. The second
-recorded collision happened in that window: two sessions in one repo both
-minted 42, the second re-reading while the first had not yet created its
-branch, then creating its own worktree minutes later against a number that was
-by then taken. Its pre-flight passed, correctly, and was stale when acted on.
+Reading a free number and creating a branch with it are two steps, and another
+session fits between them. The kit first answered this with "the claim is the
+create": `git switch -c` and `git worktree add -b` refuse an existing branch. But
+git compares whole names. Two sessions with different topics are
+`session-24-search` and `session-24-export`, and git creates both. Adopting
+projects kept getting duplicate numbers, some with the check's output on screen,
+because the check and the create were chained in one command and nothing stopped
+the second when the first found something.
 
-A better read cannot close this; only a later one can. Creating the ref and
-testing for it are one atomic operation in `git switch -c` and
-`git worktree add -b`, so the refusal is the only check that cannot be stale.
-This is `workflow_rule`'s assert-then-reconcile applied to the one step that
-was still assuming: let the operation that changes the world report what it
-found.
+`lifecycle-sessions.sh new` makes a directory named for the number in the common
+git dir. Creating a directory succeeds for exactly one caller, so the number has
+one owner before any branch exists. The directories stay, and cost nothing: they
+are why a number is not reused after its branch is deleted. They do not travel to
+another clone, which sees a session only once its branch is pushed.
 
 ## Why the path claim never retries
 
