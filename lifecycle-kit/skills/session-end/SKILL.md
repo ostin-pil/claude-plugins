@@ -153,7 +153,7 @@ Read off `$SESSION_BRANCH`/`$WT` resolved above, not a fresh
   skipped (e.g. a research/discussion-only session whose log rode its
   own `docs/*` PR via phase 2.5's sanctioned exception).
 
-Phases 2, 2.5, and 5 always run.
+Phases 2, 2.5, and 5 always run. Phase 2.2 runs when `work_items` is set.
 
 Print the detected signals and the resulting plan before starting:
 
@@ -247,6 +247,27 @@ against the session tree so the log lands under `$WT/sessions/` and
 when `/session-report` reports it has updated or created the session file;
 record that path as `$LOG_FILE`.
 
+### Phase 2.2 — File and finish work items
+
+*Runs when `work_items` is set and not `none`.* The manifest template's *Work
+items* section defines the files. Work in `$WT`.
+
+1. **The item this session took,** if any: the one whose topic
+   (`lifecycle-items.sh list`) is the topic in `$SESSION_BRANCH`. If its
+   `done_when` holds, and you checked it this session, delete the file. If not,
+   keep it and write what is left in its body.
+2. **Work found.** For each follow-up in the log's `## What's next` that is not
+   an item yet, write one: `<work_items>/s<N>-<slug>.md`, under the owning
+   thread's folder in a project that has threads. Give it a `done_when` someone
+   can check. Skip vague wishes, and leave a question for the user in the log.
+3. **Order is not yours to set.** Never add or change a `rank` unless the user
+   asked, or the item belongs to this session's own thread.
+4. Run `lifecycle-items.sh check` and fix what it reports.
+5. In the log's `## What's next`, name the items filed and finished by id, so
+   the text lives in one place.
+
+Record every path this phase wrote or deleted as `$ITEM_FILES`.
+
 ### Phase 2.5 — Commit the session log
 
 *Always runs (no-ops if nothing to commit).*
@@ -263,6 +284,7 @@ and never onto a branch whose PR already merged.
    session tree, not the cwd) — classify each line:
    - The session log file written by phase 2 (matching `log_pattern`
      under `log_dir`, `sessions/YYYY-MM-DD_session*.md` for Untype) — **commit this**.
+   - `$ITEM_FILES` from phase 2.2 — **commit these with the log**.
    - Other uncommitted tracked files — **do not touch**. The
      atomic-commits rule says the user commits those as their own
      logical units.
@@ -285,11 +307,11 @@ and never onto a branch whose PR already merged.
    `docs/session-{n}-log` for Untype) and commit the log there for a small
    standalone docs PR. Sanctioned exception, not a parallel default.
 
-3. **Stage and commit only the session log, in `$WT`**, with the message
+3. **Stage and commit only the session log and `$ITEM_FILES`, in `$WT`**, with the message
    built from the manifest. The manifest template's *Commit messages*
    section defines both keys used here.
    ```bash
-   git -C "$WT" add "$LOG_FILE"
+   git -C "$WT" add -A -- "$LOG_FILE" $ITEM_FILES       # items only if phase 2.2 ran
    git -C "$WT" commit -m "<subject>"                  # commit_trailers: none
    git -C "$WT" commit -m "<subject>" -m "<trailers>"  # otherwise
    ```
@@ -322,12 +344,12 @@ and never onto a branch whose PR already merged.
    them; the user commits them before phase 3 can proceed. Then **stop**
    — the log is committed so nothing is lost.
 
-5. **If the only dirty file was the session log**, report the commit
+5. **If nothing else was dirty**, report the commit
    hash and proceed to phase 3.
 
 Delegating to `/commit` is also fine if it matches the same rules, but
 the explicit `git add <one-file>` + `git commit -m` pattern is safer
-here because it guarantees only the session log lands in this commit.
+here because it guarantees only the session log and its items land in this commit.
 
 ### Phase 3 — Finalize the session PR
 
