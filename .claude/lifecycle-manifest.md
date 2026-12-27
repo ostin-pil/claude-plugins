@@ -50,6 +50,7 @@ test_commands:
   - uv run --with pytest --with pillow --with numpy python -m pytest motion-kit/tests
   - sh lifecycle-kit/tests/name-session-test.sh
   - sh lifecycle-kit/tests/items-test.sh
+  - sh lifecycle-kit/tests/sessions-test.sh
   - shellcheck lifecycle-kit/bin/*.sh lifecycle-kit/hooks/*.sh lifecycle-kit/tests/*.sh knowledge-kit/bin/*.sh
 
 # merge

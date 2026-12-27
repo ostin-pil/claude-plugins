@@ -11,7 +11,7 @@ worktree, remove the worktree). Handles both shapes a session can take
 under `.claude/rules/workflow.md`: an isolated `feature/*` worktree, or a
 `feature/*` branch checked out in the primary tree with no worktree.
 
-It never merges locally. It pushes the session branch itself with a normal,
+It never merges into `main` locally. It pushes the session branch itself with a normal,
 non-force push; the one human checkpoint is an explicit confirmation before
 the PR is merged. Everything else goes through `gh`. The fix for the
 local-vs-`origin/main` divergence (ISS-W3) is the never-merge-locally
@@ -53,11 +53,13 @@ exists, not configuration.
 - `$ARGUMENTS` = worktree path or branch name — target that specific
   worktree or branch.
 - `--skip-build` anywhere in `$ARGUMENTS`: skip the build/test preflight.
-  `/session-end` passes this because its phase 1 already gated build/test.
+  `/session-end` passes this because its phase 1 already gated build/test. It
+  covers only the tree that was gated: if this skill has to merge the integration
+  ref in, the preflight runs anyway (phase 2 step 5).
   When invoked standalone without it, the build/test preflight runs.
 - `--review` anywhere in `$ARGUMENTS`: auto-dispatch the committed
   `code_reviewer` subagent on the branch diff before the PR (phase 2 step
-  6). Without it, the skill only prints a recommendation to run
+  7). Without it, the skill only prints a recommendation to run
   `review_command` by hand. Either way the review is advisory; it never
   blocks the merge.
 
@@ -69,7 +71,7 @@ Abort with a clear message if any of the following is true. Do **not** attempt t
 2. Branch does not match `branch_pattern` (refuse to finalize `main` or other protected refs)
 3. Session tree has uncommitted changes (`git status --porcelain` non-empty), session log included — the log must already be committed onto this branch (one-PR-per-session: the log rides this PR)
 4. Branch has zero commits ahead of `origin/main` (nothing to merge)
-5. No session log for today matching the manifest's `log_pattern` under `log_dir` (`sessions/YYYY-MM-DD_session*.md` for Untype) is present in the branch's commits (`<integration_ref>..HEAD`)
+5. No session log matching the manifest's `log_pattern` under `log_dir` (`sessions/YYYY-MM-DD_session*.md` for Untype) is present in the branch's commits (`<integration_ref>..HEAD`)
 
 In **worktree mode** the primary worktree's state is **not** a
 precondition: the skill never touches the primary working tree, it only
@@ -99,10 +101,18 @@ in branch-only mode `$WT` is the primary tree. Report each step as it runs.
 
 1. Confirm `$BRANCH` matches `branch_glob` — abort otherwise.
 2. `git -C $WT status --porcelain` — must be empty (precondition 3).
-3. `git -C $WT fetch <remote>` then `git -C $WT log <integration_ref>..HEAD --oneline` — must be non-empty (precondition 4).
+3. `git -C $WT fetch <remote>` (not under `forge: none`, which has nothing to fetch) then `git -C $WT log <integration_ref>..HEAD --oneline` — must be non-empty (precondition 4).
 4. Session log present: `git -C $WT log <integration_ref>..HEAD --name-only --format= | grep '<log_presence_regex>'` must return at least one path (precondition 5). `log_presence_regex` encodes `log_dir` plus `log_pattern`'s date form; it is the manifest's value, not a literal to hand-edit. If missing, stop and tell the user to run `/session-end` first.
-5. Build/test preflight, unless `--skip-build` was passed: `cd "$WT"`, then run each entry in `<build_commands>` in order, aborting on the first failure; then each entry in `<test_commands>` in order, same abort rule. The final `test_commands` entry runs only when `subpkg_guard` exists (a path check), so it no-ops cleanly where that sub-package is absent. Skipped when invoked from `/session-end` (its phase 1 owns this gate).
-6. **Pre-PR review.** Code review before the PR is advisory and never blocks the merge, so by default this skill recommends it rather than running it. Two paths:
+5. **Bring the branch up to date.** The gate has to test what will land, so the branch must already hold everything on the integration ref: `git -C "$WT" merge-base --is-ancestor <integration_ref> HEAD`. Exit 0 means it does; go on. (Skip this step when step 3 found nothing ahead: that branch is already merged, and this is a resumed finalize.) Exit 1 means another session landed first, so merge its work in here, in `$WT`:
+   ```bash
+   git -C "$WT" merge <integration_ref> -m "Merge <integration_ref> into $BRANCH"                  # commit_trailers: none
+   git -C "$WT" merge <integration_ref> -m "Merge <integration_ref> into $BRANCH" -m "<trailers>"  # otherwise
+   ```
+   `<trailers>` is `commit_trailers` resolved as the manifest template's *Commit messages* section describes.
+   - **On a conflict,** resolve it yourself only where keeping both sides is plainly right, such as two sessions each adding a row to an index, finish with `git -C "$WT" commit --no-edit`, which keeps the message above, and say in the report what you kept. Where the two sides decide the same thing differently, leave the merge in progress, show the paths (`git -C "$WT" diff --name-only --diff-filter=U`) and ask. Never `merge --abort` on your own.
+   - **Then run step 6, even under `--skip-build`.** A clean merge shows only that no line clashed; two changes that merge cleanly can still break each other. If it fails, stop there: keep the merge commit on the branch, and report what had landed and the first failure, since the fix is a normal commit on this branch. Skip it only when the branch itself changes nothing under `code_globs` (`git -C "$WT" diff --name-only <integration_ref>...HEAD`).
+6. Build/test preflight, unless `--skip-build` was passed and step 5 merged nothing: `cd "$WT"`, then run each entry in `<build_commands>` in order, aborting on the first failure; then each entry in `<test_commands>` in order, same abort rule. The final `test_commands` entry runs only when `subpkg_guard` exists (a path check), so it no-ops cleanly where that sub-package is absent. Check each command's own exit code: one read through a pipe (`... | tail`) is the pipe's, and hides a failure.
+7. **Pre-PR review.** Code review before the PR is advisory and never blocks the merge, so by default this skill recommends it rather than running it. Two paths:
    - **Default**: print one line recommending the user run `review_command` before the push in phase 3 (skip the line if `code_reviewer` is `none`). Nothing is dispatched.
    - **`--review` in `$ARGUMENTS`**: if `code_reviewer` is `none` the project has no reviewer, so print that and skip; otherwise dispatch the committed `code_reviewer` subagent (Untype: `code-reviewer`, at `.claude/agents/code-reviewer.md`) via the Agent tool, scoped to `git -C "$WT"`'s `<integration_ref>...HEAD` (three-dot diff: the branch's own changes), and print its findings inline.
    The review is **advisory and never blocks** — do not abort on findings. The user decides whether a finding earns a fix commit before phase 3 (which is fine: more commits on an open branch ride the same PR). On a docs/config-only diff the subagent returns "no code changes" cheaply, so `--review` is safe to pass unconditionally.
@@ -130,7 +140,11 @@ replaced" instead of steps 1–4, then rejoin at phase 4.
    <forge.pr_edit> <n> "prefix(topic): ..." <tmpfile>
    ```
    Every preset implements this as a REST call taking the body from a file, which sidesteps multi-line shell quoting. On GitHub specifically it must not degrade to `gh pr edit`: that issues a GraphQL `projectCards` query which errors under the Projects-classic sunset and aborts with nothing changed (sessions 82–83). Re-scan until clean.
-4. **First check whether the PR already merged.** A prior run can have merged it on the forge but aborted before phase 4 reconciled locally (finding 3), and re-running `/session-end` re-enters this phase. `<forge.pr_state> <n>`: if it is already `MERGED`, do **not** call `pr_merge` again (every provider errors on a merged PR) — skip straight to phase 4, which is idempotent and finishes the local reconcile. Only when the state is `OPEN`, **pause for the merge gate**: show the PR URL and a one-line summary, and ask the user to confirm the merge before proceeding. This is the single human checkpoint now that the push is automated; without an explicit confirmation, stop and leave the PR open. On confirmation, merge with the manifest's `merge_strategy`: `<forge.pr_merge> <n> <merge_strategy>` (Untype: `merge`). This assumes the repo allows that strategy — check once with `<forge.merge_strategy_ok> <merge_strategy>`; if it returns `false` the merge will fail, so set `merge_strategy` to one the repo allows (`squash`/`rebase`) and note that a squash or rebase tip is then not an ancestor of `<integration_ref>`, which changes the branch-delete safety in phase 4 step 4. The authoritative success signal is the **forge** state, not the command's exit code: confirm `<forge.pr_state> <n>` returns `MERGED`. Only a genuine **remote** failure is fatal — merge conflicts, required checks red, or PR not `MERGED`: report and stop, do not retry `pr_merge` (re-merging a merged PR errors) and never force.
+4. **First check whether the PR already merged.** A prior run can have merged it on the forge but aborted before phase 4 reconciled locally (finding 3), and re-running `/session-end` re-enters this phase. `<forge.pr_state> <n>`: if it is already `MERGED`, do **not** call `pr_merge` again (every provider errors on a merged PR) — skip straight to phase 4, which is idempotent and finishes the local reconcile. Only when the state is `OPEN`, **pause for the merge gate**: show the PR URL and a one-line summary, and ask the user to confirm the merge before proceeding. This is the single human checkpoint now that the push is automated; without an explicit confirmation, stop and leave the PR open. The confirmation is for one commit, so record it first: `TIP=$(git -C "$WT" rev-parse HEAD)`.
+
+   **Check once more that nothing landed meanwhile,** both just before asking and again after the answer, which can take hours: `git -C "$WT" fetch <remote>`, then phase 2 step 5. If it merged anything, run its gate, push again (step 1), and ask again, naming what landed: the earlier yes was for a different commit. After three rounds, stop and say that the integration branch is moving faster than the gate runs.
+
+   On confirmation, merge with the manifest's `merge_strategy`: `<forge.pr_merge> <n> <merge_strategy> "$TIP"` (Untype: `merge`). The forge refuses if the PR's head is not `$TIP`, which means something was pushed after the gate, or the push has not reached the PR: report it, never drop the argument. Run it as a command of its own, with no cleanup chained to it. This assumes the repo allows that strategy — check once with `<forge.merge_strategy_ok> <merge_strategy>`; if it returns `false` the merge will fail, so set `merge_strategy` to one the repo allows (`squash`/`rebase`) and note that a squash or rebase tip is then not an ancestor of `<integration_ref>`, which changes the branch-delete safety in phase 4 step 4. The authoritative success signal is the **forge** state, not the command's exit code: confirm `<forge.pr_state> <n>` returns `MERGED`. Only a genuine **remote** failure is fatal — merge conflicts, required checks red, or PR not `MERGED`: report and stop, do not retry `pr_merge` (re-merging a merged PR errors) and never force.
 
    *GitHub specifically:* `pr_merge` carries `--delete-branch`, whose local cleanup (checkout default, delete local branch) is best-effort and **aborts before merging back when it cannot `git checkout main`** — e.g. `fatal: 'main' is already used by worktree at ...` when another worktree holds `main` (finding 3, session 85). That abort is **not** a merge failure: the remote merge already landed and phase 4 owns (and re-verifies) the local reconcile. The `forgejo` preset deletes the branch server-side and does no local cleanup, so it cannot hit this; phase 4's remote-branch step is written to no-op either way.
 
@@ -170,7 +184,8 @@ worktree is gone. `/cleanup-worktrees` sequences its own removals the same way.
 One PR for the session. Nothing left unpushed.
 ```
 
-In branch-only mode the worktree line is omitted; the branch line is the
+Under `forge: none` the first line is `✓ Merged $BRANCH into <local_main>` and the
+branch line says `deleted (local)`, and the last line is left out. In branch-only mode the worktree line is omitted; the branch line is the
 same `deleted (remote + local)`. Phase 4 reconciles the local tree
 itself (assert-then-reconcile); it does not rely on the forge's branch-delete
 side effect.
@@ -179,10 +194,10 @@ side effect.
 
 - Never finalize `main`, `master`, or any branch outside `branch_glob`.
 - Push the session branch with a normal, non-force push; never force-push (`--force`/`-f` stay denied and are never the answer here). If the push is denied in this environment, fall back to handing the user the `!`-prefixed line. The human checkpoint is the merge gate (phase 3 step 4), not the push.
-- Never merge locally — the PR is merged on the forge (the manifest's `merge_strategy`, `merge` for Untype); local `main` only fast-forwards from `<integration_ref>`. The one exception is `forge: none`, where there is no remote to diverge from and the local `--no-ff` merge *is* the integration step; `forges/none.md` sets out what that trades away.
-- Never force-delete a branch. `--merge` makes the merged tip a real ancestor of `origin/main`, so phase 4's `git branch -d "$BRANCH"` is a safe self-verifying delete; if it refuses, that is a real "not merged" signal — stop, do not override with `-D`. (`/cleanup-worktrees` does use `-D`, and correctly: it deletes only after its own independent `ahead=0` containment proof. The seam is the proof, not the flag — `-D` is permitted only where containment in `main` is already established by other means; finalize's flow has no such precomputed proof, so it must rely on `-d` self-verifying.)
+- Never merge into `main` locally — the PR is merged on the forge (the manifest's `merge_strategy`, `merge` for Untype); local `main` only fast-forwards from `<integration_ref>`. The one exception is `forge: none`, where there is no remote to diverge from and the local `--no-ff` merge *is* the integration step; `forges/none.md` sets out what that trades away.
+- Never force-delete a branch. `--merge` makes the merged tip a real ancestor of `origin/main`, so phase 4's `git branch -d "$BRANCH"` is a safe self-verifying delete; if it refuses, that is a real "not merged" signal — stop, do not override with `-D`. (`/cleanup-worktrees` may use `-D`, and correctly: it deletes only what `lifecycle-sessions.sh` has shown was merged. The seam is the proof, not the flag — `-D` is permitted only where containment in `main` is already established by other means; finalize's flow has no such precomputed proof, so it must rely on `-d` self-verifying.)
 - Never skip hooks (`--no-verify`, etc.); never auto-abort a conflicted or failed merge — leave state for the user.
-- The pre-PR review (phase 2 step 6) is advisory: surface findings, never abort or block the merge on them. Build/test (step 5) is the only hard code gate.
+- The pre-PR review (phase 2 step 7) is advisory: surface findings, never abort or block the merge on them. Build/test (step 6) is the only hard code gate, and it always runs on the tree that will land (step 5).
 - Never run phase 4 unless the PR is confirmed `MERGED` on the forge (`<forge.pr_state> <n>`), not merely that phase 3's command exited 0.
 - Phase 4 owns the local reconcile in both modes and never assumes gh's `--delete-branch` succeeded (it is unreliable across worktrees, finding 3). In worktree mode it touches no primary feature work: it only fast-forwards `main` (a ref move, or an ff in whichever tree has `main` checked out) and removes `$WT`. It stops rather than forcing when local `main` cannot fast-forward.
 - In branch-only mode there is no worktree; never run `worktree remove` or `worktree prune`.

@@ -53,8 +53,9 @@ The conversation can.
    - The non-flag text in `$ARGUMENTS`, if it names a branch or worktree
      path.
    - Otherwise, a branch **this conversation created**. That means a
-     `git switch -c <branch>` or `git worktree add ... -b <branch>` that
-     this agent ran and saw succeed, typically `/session-start` step 7,
+     `lifecycle-sessions.sh new`, `git switch -c <branch>` or
+     `git worktree add ... -b <branch>` that this agent ran and saw
+     succeed, typically `/session-start` step 7,
      or, after context compaction, a summary that records the branch as
      this session's. A branch name that only appears in prose, in a log
      or in `git branch` output is not provenance. Neither is a branch
@@ -111,6 +112,23 @@ The conversation can.
 Every later phase runs against `$WT` (`git -C "$WT" ...`, build/test with
 `cd "$WT"`, the session log under `$WT/sessions/`). `$SESSION_BRANCH` is the
 session's identity from here on, not whatever the cwd happens to be on.
+
+## Bring the branch up to date
+
+Another session may have landed since this one started. Merge its work in now, so
+that phase 1 tests what will land and the file classification below sees only
+this session's changes.
+
+1. `git -C "$WT" fetch <remote>` (skip it under `forge: none`).
+2. Skip the rest when `git -C "$WT" rev-list --count <integration_ref>..HEAD` is
+   `0`: the branch is already merged (a resumed finalize) or has nothing yet. Skip
+   it too when tracked files other than the session log are uncommitted; phase 2.5
+   stops on those.
+3. Otherwise do `/finalize-worktree` phase 2 step 5, in its `SKILL.md`. The gate it
+   asks for afterwards is phase 1 here.
+
+Finalize checks this again before it merges, because the log and the user's answer
+both take time.
 
 ## Phase selection
 
@@ -209,9 +227,10 @@ this phase get folded into the session log's `## Build status` section.
 Run the manifest's `build_commands` then `test_commands` against the session
 tree (`cd "$WT"` first — the session tree, not necessarily the cwd). Run each
 entry in `<build_commands>` in order, aborting on the first non-zero exit; then
-each entry in `<test_commands>` in order, same abort rule. Capture each
-command's combined stdout+stderr and show only the tail (the gate cares about
-pass/fail and the first error, not the full transcript). The final
+each entry in `<test_commands>` in order, same abort rule. Send each
+command's combined stdout+stderr to a file, check the command's own exit code,
+and show only the file's tail. Piping it straight into `tail` reports the pipe's
+exit code, which hides a failure. The final
 `test_commands` entry runs only when `subpkg_guard` exists (a path check), so it
 no-ops cleanly on a project with no separate sub-package suite.
 
@@ -280,7 +299,7 @@ The invariant (`.claude/rules/workflow.md`): the log is committed to an
 open branch before that branch's PR merges, never onto `main` directly
 and never onto a branch whose PR already merged.
 
-1. **Survey the session tree.** `git -C "$WT" status --porcelain` (the
+1. **Survey the session tree.** `git -C "$WT" status --porcelain -uall` (the
    session tree, not the cwd) — classify each line:
    - The session log file written by phase 2 (matching `log_pattern`
      under `log_dir`, `sessions/YYYY-MM-DD_session*.md` for Untype) — **commit this**.
@@ -288,7 +307,7 @@ and never onto a branch whose PR already merged.
    - Other uncommitted tracked files — **do not touch**. The
      atomic-commits rule says the user commits those as their own
      logical units.
-   - Untracked files, ignored noise (the manifest's `scratch_paths` and
+   - Other untracked files, ignored noise (the manifest's `scratch_paths` and
      `worktree_dir`, e.g. `.claude/settings.local.json`,
      `.claude/worktrees/`) — ignore.
 
@@ -370,7 +389,8 @@ phase 1 (or phase 1 was skipped — in that case the build gate does not apply).
    session to finalize here — skip to phase 4.
 2. Call `/finalize-worktree "$LOG_BRANCH" --skip-build` — always pass the
    branch explicitly so its phase 1 cannot guess. `--skip-build` because
-   phase 1 already owns the build gate. It self-detects worktree vs
+   phase 1 already owns the build gate; finalize runs it again only if it has to
+   merge the integration ref in once more. It self-detects worktree vs
    branch-only mode, owns the push, the merge confirmation gate, PR
    creation, prose-check, the merge (`merge_strategy`), local `main`
    reconcile, and (worktree mode) worktree removal — do not reimplement any of it here.
@@ -396,8 +416,8 @@ PR and skips to its idempotent phase 4 reconcile. Never re-run
 
 After finalization (or if phase 3 was a no-op), sweep any leftover
 debris by invoking `/cleanup-worktrees`. That skill has its own safety
-rules (only deletes worktrees/branches where `ahead=0` and dirty state
-is allowlisted noise) and always confirms before deleting.
+rules (it offers only what was merged, and leaves a session that has no commits
+yet) and always confirms before deleting.
 
 If no worktrees exist, this phase is skipped.
 

@@ -21,8 +21,9 @@ The invariant everything else follows from: the session log is committed to an
 open branch before that branch's PR merges. It never lands on the integration
 branch directly and never on a branch whose PR has already merged.
 
-- **Branch birth.** A session's branch (or worktree) is created from a freshly fetched integration ref, never from the current working tree: `git fetch <remote>` then `git switch -c <branch_pattern> <integration_ref>` (or the `git worktree add ... <integration_ref>` form). This removes the stale-base gotcha at its source.
+- **Branch birth.** A session's branch (or worktree) is created from a freshly fetched integration ref, never from the current working tree: `lifecycle-sessions.sh new <topic>`, which also takes the session's number so that no parallel session can get the same one. This removes the stale-base gotcha at its source.
 - **One PR per session.** All of a session's work and its log live on that one branch. The branch is not merged until the log has been committed onto it. A session produces exactly one PR; the log rides it. Do not merge a session's work PR mid-session.
+- **Integrate before the gate.** What is tested has to be what lands. Before the final build and test, merge the integration ref into the session branch, in the session's own checkout, and check again just before the PR merges; if something landed in between, merge and test again. This direction, integration branch into session branch, is the only local merge a session makes.
 - **Never reopen a merged branch.** Once a PR merges, its branch is dead. Further work starts from a fresh branch off the integration ref.
 
 Two exceptions, and only these two. Both preserve the invariant (the log is still committed to an open branch before its PR merges); neither is a default.
@@ -42,8 +43,7 @@ failure mode, not a hypothetical.
 
 - **Each concurrent session runs in its own worktree**, created off the freshly fetched integration ref, never in the primary checkout:
   ```bash
-  git fetch <remote>
-  git worktree add <worktree_dir>/<worktree_pattern> -b <branch_pattern> <integration_ref>
+  lifecycle-sessions.sh new <topic>
   ```
   The worktrees share one `.git` store and the remote, so integration still runs through the integration branch and PRs. Worktree isolation covers the working tree and HEAD; it complements, never replaces, file-ownership partitioning when sessions edit shared code.
 - **Stop-and-isolate signals.** A session starts in the primary checkout already parked on a feature branch that is not its own; or `git worktree list` shows only the primary checkout while another session is active. Either one means create a worktree before doing any branch work.
@@ -54,7 +54,7 @@ These keep the skills correct under parallel sessions and flaky external tools.
 
 - **Assert-then-reconcile, never assume.** A lifecycle step names a target end state, checks the actual state, and acts only if the target is unmet. It never encodes an imperative sequence built on an assumption about what an external tool (`gh`, `git`) did as a side effect. Every step is idempotent and safe to re-run. The recurring failure these guards exist for was always a step that assumed a side effect instead of verifying it.
 - **A session's identity is the branch its log landed on**, not the current working directory or the primary checkout. Under a parallel session those differ. Skills target that branch explicitly and refuse to guess: more than one finalize candidate with no explicit target is an abort-or-ask, never an auto-pick.
-- **Divergence is prevented by never merging locally**, independent of the remote merge strategy. The local integration branch only ever fast-forwards from the remote integration ref after the remote merge. The merge-strategy choice (`merge_strategy`) is about branch-deletion safety (`git branch -d` self-verifies after a merge commit), not the divergence guarantee.
+- **Divergence is prevented by never merging into the integration branch locally**, independent of the remote merge strategy. The local integration branch only ever fast-forwards from the remote integration ref after the remote merge. The merge-strategy choice (`merge_strategy`) is about branch-deletion safety (`git branch -d` self-verifies after a merge commit), not the divergence guarantee.
 - **The authoritative merge signal is the forge's PR state** (`<forge.pr_state> <n>` is `MERGED`), not a local command's exit code. A provider's branch-delete side effect is best-effort and can abort while the remote merge has landed; reconcile locally, never treat that as a failed merge or retry the merge. Forge access goes through the `forge` preset's verb table (`forges/<forge>.md`), never a provider CLI called directly from a skill.
 
 ## GitHub CLI

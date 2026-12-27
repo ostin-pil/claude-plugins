@@ -35,7 +35,7 @@ That resolves and downloads the server, starts it, and exits on EOF. Then run `/
 > 2. Inspect the repo to infer the **build command(s)**, the **test command(s)**, and a **glob that marks a code change** (e.g. `*.ts`, `*.go`, `*.py`, `*.rs`). Read whatever manifest exists: `package.json`, `Cargo.toml`, `go.mod`, `pyproject.toml`, `Package.swift`, `Makefile`, `build.gradle`. Not every project has a real build step or a real test step; when there is none, set that field to `none` rather than inventing one. Most Python libraries have no build step, and an editable or dependency install (`pip install -e .`) counts as setup rather than a build. One exception to declining a test step: a repo whose code is shell scripts with no test framework should use `shellcheck` over those scripts (for example `shellcheck scripts/*.sh`) as its test command, the conventional check for shell. If ambiguous, ask me before guessing.
 > 3. Create `.claude/lifecycle-manifest.md`: start from lifecycle-kit's `lifecycle-manifest.template.md`, then append knowledge-kit's `manifest-keys.md` block. Fill `product_name`, `build_commands`, `test_commands`, `code_globs`, `knowledge_dir`, `issues_file`, and `log_dir`. Keep the git/branch/worktree/log defaults unless this repo's conventions differ. Set every optional knob (`prose_gate`, `code_reviewer`, `plan_doc`, `subpkg_guard`, and all `archive_*`) to `none` unless the repo already has that thing. Wire `prose_gate` to prose-mint only if I want the prose gate enforced.
 > 4. Ask me whether to copy the optional knowledge-kit templates: the `knowledge/` skeleton (routing README + empty `issues.md`/`open-decisions.md`), the generic `prose-style` rule into `.claude/rules/`, and the two git hooks into `.git/hooks/` (`chmod +x` them). Only copy what I confirm and what doesn't already exist.
-> 5. Confirm a GitHub remote exists (`git remote -v`). The finalize lifecycle (`session-end`, `finalize-worktree`, `cleanup-worktrees`) requires one; without it only `report` and the read-only half of session-start/report work.
+> 5. Set `forge` from `git remote -v`: `github` for a GitHub remote, `forgejo` for Forgejo or Gitea (which also needs `forge_url` and `forge_repo`). With no remote by choice, set `forge: none`, `requires_remote: false`, and `integration_ref` to the local main branch; sessions then merge locally.
 > 6. Show me the resulting `.claude/lifecycle-manifest.md` and a one-line summary of what you set, what you copied, and what I should review. Don't commit anything until I've reviewed it.
 
 ## 3. Manual fallback
@@ -56,16 +56,16 @@ If you'd rather do it by hand:
 
 | Plugin | Required | Optional |
 | --- | --- | --- |
-| lifecycle-kit | `.claude/lifecycle-manifest.md` with `product_name`, `build_commands`, `test_commands`, `code_globs`; a GitHub remote | tune git/branch/log keys |
+| lifecycle-kit | `.claude/lifecycle-manifest.md` with `product_name`, `build_commands`, `test_commands`, `code_globs`; a forge (`github`, `forgejo` or `none`) | tune git/branch/log keys |
 | prose-mint | nothing | a `.prose-mint.toml` for per-repo scope and thresholds |
 | knowledge-kit | the `knowledge_*` / `issues_file` keys appended to the manifest | the `knowledge/` skeleton, the prose-style rule, the git hooks, the `archive_*` keys |
 
 ## Preconditions
 
-A GitHub remote is required for the finalize lifecycle (lifecycle-kit is
-remote-only by design). A no-remote repo can still run `report`, `knowledge-audit`,
-`session-archive`, and `issues`, plus the read-only half of session-start and
-session-report.
+The finalize lifecycle needs to know where a session's work is merged, which is the
+`forge` key: a pull request on GitHub (the default) or on Forgejo, or a local merge
+with `forge: none` in a repo that has no remote by choice. `forges/none.md` in
+lifecycle-kit says what that last one gives up.
 
 On GitHub, check once that the repository deletes merged branches
 (`gh api repos/{owner}/{repo} --jq .delete_branch_on_merge` should print

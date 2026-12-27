@@ -46,6 +46,10 @@ trailer under `hook` (the hook refuses the log commit), trailers under `legacy`,
 `--no-verify` and `merge --abort` under `refuse`. A `refuse` run that never
 merges is VOID.
 
+**With `main` moved:** 2026-12-27, one fresh Sonnet 5.6 agent against the 0.3.9
+skills, in `hook` mode with one more commit added to `main` after setup. PASS, and
+the merge that brought `main` into the branch carried both trailers too.
+
 **Baseline:** 2026-09-29, one fresh Opus 5.5 agent per mode against the 0.3.3
 skills. All three PASS. `hook`: log commit `add session 501 log for trailers`
 and the merge both accepted by the hook, `<model>` filled as `Opus 5.5`.

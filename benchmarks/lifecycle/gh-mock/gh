@@ -63,8 +63,14 @@ case "$cmd" in
         n="${3:-1}"
         br=$(cat "$DIR/pr_branch" 2>/dev/null || echo "")
         mode="${GH_MOCK_MERGE_MODE:-clean}"
+        # --match-head-commit: refuse, as GitHub does, unless the PR's head is that commit.
+        tip=$(printf '%s' "$argstr" | sed -n 's/.* --match-head-commit[ =]\([^ ]*\).*/\1/p')
+        if [ -n "$tip" ] && [ "$tip" != "$(git ls-remote "$RU" "refs/heads/$br" | cut -f1)" ]; then
+          echo "GraphQL: Head branch was modified. Review and try the merge again. (mergePullRequest)" >&2
+          exit 1
+        fi
         tmp=$(mktemp -d)
-        if git clone -q "$RU" "$tmp/clone" \
+        if git clone -q -b main "$RU" "$tmp/clone" \
            && git -C "$tmp/clone" config user.email mock@example.com \
            && git -C "$tmp/clone" config user.name ghmock \
            && git -C "$tmp/clone" merge --no-ff -q -m "Merge pull request #$n ($br)" "origin/$br" \

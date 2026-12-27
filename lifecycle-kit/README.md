@@ -35,9 +35,9 @@ Six skills, all invocable as slash commands:
 | --- | --- |
 | `session-start` | Briefs where the project left off, opens a clean per-session branch off the integration ref, and runs the project's path claim (`claim_command`) in it |
 | `session-report` | Writes or updates today's session log |
-| `session-end` | Build/test gate, commits the log, finalizes the session PR, sweeps worktrees |
+| `session-end` | Merges the integration ref in, build/test gate, commits the log, finalizes the session PR, sweeps worktrees |
 | `finalize-worktree` | Lands a feature-branch session as one merge-commit PR, then reconciles local state |
-| `cleanup-worktrees` | Prunes worktrees and branches already contained in the integration ref |
+| `cleanup-worktrees` | Prunes worktrees and branches whose work was merged, and leaves a session that has no commits yet |
 | `report` | Generates a status report from git history, session logs, and research docs |
 
 ## How it is configured
@@ -79,6 +79,25 @@ local/remote divergence, which needs two writers of one remote. It therefore
 protects nothing on a repo that has no remote, while its absence left those
 sessions finalizing by hand with no guard at all. `forges/none.md` sets out the
 shape and what it genuinely costs.
+
+## Parallel sessions
+
+Several sessions can run at once, each in its own worktree. Three things keep them
+from tripping over each other:
+
+- **One number each.** `lifecycle-sessions.sh new <topic>` takes the session's
+  number and creates its branch as one step. Git alone would let two sessions with
+  different topics both become session 24.
+- **What is tested is what lands.** When another session merged first,
+  `session-end` merges that work into the branch before the gate, and
+  `finalize-worktree` checks again just before the merge. If something landed in
+  between, it merges, tests and asks again.
+- **A live session is not debris.** `lifecycle-sessions.sh list` tells a merged
+  branch from one that has no commits yet. Both look empty to a commit count, and
+  `cleanup-worktrees` only offers the first.
+
+The number is held in the clone's git folder, so a session in another clone is
+seen once its branch is pushed.
 
 ## Work items
 

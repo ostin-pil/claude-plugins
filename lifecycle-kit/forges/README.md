@@ -26,7 +26,7 @@ itself except where a preset says a phase changes shape.
 | `pr_body_get` | `$N` | the body, raw |
 | `pr_edit` | `$N` `$TITLE` `$BODYFILE` | nothing; exit 0 on success |
 | `pr_state` | `$N` | exactly `OPEN`, `MERGED`, or `CLOSED` |
-| `pr_merge` | `$N` `$STRATEGY` | nothing; exit 0 on success |
+| `pr_merge` | `$N` `$STRATEGY` `$TIP` | nothing; exit 0 on success, and a refusal if the PR's head is not `$TIP` |
 | `pr_find_merged` | `$BRANCH` | `<number>`, or empty |
 | `remote_branch_delete` | `$BRANCH` | nothing; exit 0 on success |
 | `merge_strategy_ok` | `$STRATEGY` | `true` or `false` |

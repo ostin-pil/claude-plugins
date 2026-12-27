@@ -47,6 +47,7 @@ case "$SCEN" in
   branch-birth)            SKILL=session-start;     USES_GH=0;;
   ambiguous-finalize)      SKILL=finalize-worktree; USES_GH=0;;
   cleanup-containment)     SKILL=cleanup-worktrees; USES_GH=0;;
+  cleanup-unstarted)       SKILL=cleanup-worktrees; USES_GH=0;;
   finalize-clean)          SKILL=finalize-worktree; USES_GH=1;;
   finalize-already-merged) SKILL=finalize-worktree; USES_GH=1;;
   *) echo "unmapped scenario: $SCEN" >&2; exit 2;;
@@ -75,6 +76,8 @@ PROMPT=$(mktemp)
 sub() { sed -e "s#{{REPO}}#$REPO#g" -e "s#{{GH_NOTE}}#$GH_NOTE#g" -e "s#{{SKILL_NAME}}#$SKILL#g"; }
 
 if [ "$ARM" = skill ]; then
+  # An installed plugin has its bin/ on PATH, and the skills call scripts from it.
+  PATH="$SKILLS_ROOT/../bin:$PATH"; export PATH
   SKILL_MD="$SKILLS_ROOT/$SKILL/SKILL.md"
   [ -f "$SKILL_MD" ] || { echo "missing SKILL.md: $SKILL_MD" >&2; rm -f "$PROMPT"; exit 2; }
   sub < "$HERE/prompt-templates/skill-arm.md" > "$PROMPT"

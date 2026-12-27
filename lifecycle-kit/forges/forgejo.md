@@ -44,8 +44,8 @@ jq -Rs --arg t "$TITLE" '{title:$t, body:.}' < "$BODYFILE" |
 curl -fsSL "${AUTH[@]}" "$API/pulls/$N" |
   jq -r 'if .merged then "MERGED" elif .state == "open" then "OPEN" else "CLOSED" end'
 
-# pr_merge $N $STRATEGY
-jq -n --arg do "$STRATEGY" '{Do:$do, delete_branch_after_merge:true}' |
+# pr_merge $N $STRATEGY $TIP
+jq -n --arg do "$STRATEGY" --arg tip "$TIP" '{Do:$do, head_commit_id:$tip, delete_branch_after_merge:true}' |
   curl -fsSL "${AUTH[@]}" -X POST -d @- "$API/pulls/$N/merge"
 
 # pr_find_merged $BRANCH -> "<number>" | empty

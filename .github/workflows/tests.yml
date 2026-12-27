@@ -49,6 +49,8 @@ jobs:
         run: sh lifecycle-kit/tests/name-session-test.sh
       - name: Run the work item cases
         run: sh lifecycle-kit/tests/items-test.sh
+      - name: Run the session cases
+        run: sh lifecycle-kit/tests/sessions-test.sh
       - name: Check this repository's own work items
         run: sh lifecycle-kit/bin/lifecycle-items.sh check
 
