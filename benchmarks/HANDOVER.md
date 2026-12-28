@@ -1,5 +1,8 @@
 # Plugin benchmark program: handover
 
+_The `session-archive` and `issues` rows below describe skills that knowledge-kit 0.2.0
+retired. Their harnesses are in git history, up to `64adcbe`._
+
 Status: complete. The three adopted plugins (lifecycle-kit, prose-mint, knowledge-kit) are benchmarked across context cost, automation latency, prose-mint accuracy, and a task-completion A/B for every non-trivial skill command. Two follow-up fixes from the open items are in review (PRs #16 and #17, see the PR map); apart from those branches the repos sit on `main`. This doc is the single place to resume from: what the suite covers, the one durable conclusion, the reusable harness mechanics, and the open items with how to pick each up.
 
 ## What the suite covers
