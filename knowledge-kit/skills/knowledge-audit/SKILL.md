@@ -1,14 +1,15 @@
 ---
 name: knowledge-audit
-description: Audit the knowledge base for orphaned docs, stale docs, and unpromoted session learnings, and print a one-page health summary
+description: Audit the knowledge base for orphaned docs, stale docs, unpromoted session learnings and decisions left open, and print a one-page health summary
 allowed-tools: Bash Read Grep
 ---
 
 Produce a knowledge-health summary for the project so insights compound instead
-of scattering. The audit is three checks over the repo's tracked Markdown:
+of scattering. The audit is four checks over the repo's tracked Markdown:
 orphaned docs (no other file references them), stale docs (no commit in N days),
-and unpromoted learnings (recent session logs whose decisions aren't reflected
-anywhere durable under the knowledge directory). The scan is `knowledge-audit.sh`
+unpromoted learnings (recent session logs whose decisions aren't reflected
+anywhere durable), and decisions that have waited too long for an answer. Session
+logs, decisions and work items are never called orphaned or stale. The scan is `knowledge-audit.sh`
 (a shim over `knowledge-audit-impl.py`); this skill runs it, presents the report,
 and helps act on it. Read-only by default: it never deletes a flagged doc or
 promotes a learning on its own.
@@ -24,7 +25,7 @@ through a repo path; do not expect a copy in the consuming project's `bin/`.
 Read `.claude/lifecycle-manifest.md` first (resolve via
 `$(git rev-parse --show-toplevel)/.claude/lifecycle-manifest.md`). Where a step
 names a manifest key in `code font` (`knowledge_dir`, `research_dir`, `log_dir`,
-`audit_stale_days`), use that key's value. These keys are knowledge-kit's own;
+`audit_stale_days`, `decisions`, `work_items`), use that key's value. These keys are knowledge-kit's own;
 see the kit README and `manifest-keys.md` for the block to add to the manifest.
 A project that has not added them can pass the equivalents as flags.
 
@@ -44,8 +45,10 @@ A project that has not added them can pass the equivalents as flags.
    ```
    knowledge-audit.sh \
      --knowledge-dir <knowledge_dir> --research-dir <research_dir> \
-     --log-dir <log_dir> --stale-days <audit_stale_days>
+     --log-dir <log_dir> --stale-days <audit_stale_days> \
+     --decisions-dir <decisions> --items-dir <work_items>
    ```
+   Pass `none` for a key the manifest does not have.
    It prints a Markdown report to stdout and exits 0. It reads git history and
    tracked files only; it writes nothing.
 
@@ -60,13 +63,15 @@ A project that has not added them can pass the equivalents as flags.
      staleness as informational.
    - **Unpromoted learnings**: this is the actionable part. Each listed session
      has decisions in its log that aren't referenced anywhere under
-     `knowledge_dir`, so they live only in the log.
+     `knowledge_dir` or written as a decision, so they live only in the log.
+   - **Decisions left open**: also actionable. Each waits for an answer, usually
+     the user's. Offer to settle the oldest ones with `/decisions`.
 
 3. **Offer to promote (only when asked).** For an unpromoted learning the user
    wants to keep, read the cited session log, then draft a durable home for it:
-   an `OD-NNN` entry in `<knowledge_dir>/decisions/open-decisions.md`, an entry
-   in the `issues_file`, or a short knowledge doc under the right subfolder (see
-   the knowledge directory's `README.md` for routing). Write it as its own
+   a decision (the `decisions` skill has the format), or a short knowledge doc
+   under the right subfolder (see the knowledge directory's `README.md` for
+   routing). Write it as its own
    commit following the commit convention; the user decides which learnings earn
    promotion. Do not promote in bulk or without confirmation.
 

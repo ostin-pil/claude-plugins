@@ -2,11 +2,12 @@
 """Score knowledge-audit against the planted ground truth in expected.json.
 
 Runs the bundled knowledge-audit-impl.py over the repo built by setup.sh, parses
-its report, and checks the orphaned / stale / unpromoted sets exactly. Prints
+its report, and checks the orphaned / stale / unpromoted / open sets exactly. Prints
 precision and recall per check; exits non-zero on any false positive or false
 negative. Stdlib only.
 
-Usage: REPO=$(./setup.sh); python3 score.py "$REPO"
+Usage: score.py [separate|nested]          builds the case with setup.sh (default: both)
+       score.py <repo> <separate|nested>
 """
 import json
 import re
@@ -18,9 +19,9 @@ HERE = Path(__file__).resolve().parent
 IMPL = HERE.parent.parent / "knowledge-kit" / "bin" / "knowledge-audit-impl.py"
 
 
-def run_audit(repo):
-    r = subprocess.run([sys.executable, str(IMPL), "--root", repo],
-                       capture_output=True, text=True, check=True)
+def run_audit(repo, args):
+    r = subprocess.run([sys.executable, str(IMPL), "--root", repo, *args],
+                       capture_output=True, text=True, encoding="utf-8", check=True)
     return r.stdout
 
 
@@ -66,23 +67,33 @@ def score_set(name, expected, got):
     return ok
 
 
-def main():
-    if len(sys.argv) < 2:
-        sys.exit("usage: score.py <repo-path>  (the path printed by setup.sh)")
-    repo = sys.argv[1]
-    expected = json.loads((HERE / "expected.json").read_text())
-    secs = sections(run_audit(repo))
+def score(repo, case):
+    expected = json.loads((HERE / "expected.json").read_text(encoding="utf-8"))[case]
+    secs = sections(run_audit(repo, expected["args"]))
 
     orphans = backticked(body(secs, "Orphaned"))
     stale = backticked(body(secs, "Stale"))
     unpromoted = re.findall(r"###\s+session\s+(\d+)", "\n".join(body(secs, "Unpromoted")))
 
-    print("# knowledge-audit benchmark\n")
+    print(f"# knowledge-audit benchmark: {case}\n")
     ok = True
     ok &= score_set("orphaned", expected["orphans"], orphans)
     ok &= score_set("stale", expected["stale"], stale)
     ok &= score_set("unpromoted", expected["unpromoted_sessions"], unpromoted)
-    print(f"\nVERDICT: {'PASS' if ok else 'FAIL'}")
+    ok &= score_set("left open", expected["left_open"], backticked(body(secs, "left open")))
+    print(f"\nVERDICT: {'PASS' if ok else 'FAIL'}\n")
+    return ok
+
+
+def main():
+    args = sys.argv[1:]
+    if len(args) == 2:
+        return 0 if score(args[0], args[1]) else 1
+    ok = True
+    for case in args or ["separate", "nested"]:
+        repo = subprocess.run(["sh", str(HERE / "setup.sh"), case], capture_output=True,
+                              text=True, encoding="utf-8", check=True).stdout.splitlines()[-1]
+        ok &= score(repo, case)
     return 0 if ok else 1
 
 
