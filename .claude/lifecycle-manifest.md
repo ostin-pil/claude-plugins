@@ -51,7 +51,9 @@ test_commands:
   - sh lifecycle-kit/tests/name-session-test.sh
   - sh lifecycle-kit/tests/items-test.sh
   - sh lifecycle-kit/tests/sessions-test.sh
-  - shellcheck lifecycle-kit/bin/*.sh lifecycle-kit/hooks/*.sh lifecycle-kit/tests/*.sh knowledge-kit/bin/*.sh
+  - sh knowledge-kit/tests/decisions-test.sh
+  - python3 benchmarks/knowledge/score.py
+  - shellcheck lifecycle-kit/bin/*.sh lifecycle-kit/hooks/*.sh lifecycle-kit/tests/*.sh knowledge-kit/bin/*.sh knowledge-kit/tests/*.sh
 
 # merge
 merge_strategy: merge                # gh pr merge --merge; alternatives: squash | rebase
