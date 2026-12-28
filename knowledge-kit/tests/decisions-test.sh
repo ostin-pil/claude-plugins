@@ -24,6 +24,8 @@ check() {                                # check <case> <wanted output> <command
 }
 at() { cd "$1" || exit 2; shift; "$@"; }
 line() { printf '%s\t%s\t%s\t%s' "$@"; }
+only() { sh "$tool" list 2>/dev/null | grep "^$1"; }             # only <id>: its row
+sorted_check() { sh "$tool" check > ../bad.out; rc=$?; LC_ALL=C sort ../bad.out; return $rc; }
 
 g init -b main "$tmp/repo"; cd "$tmp/repo" || exit 2
 mkdir -p .claude docs/decisions
@@ -66,9 +68,15 @@ rc=2" sh "$tool" list closed
 # A proposal to replace a decision leaves it standing until it is decided.
 (cd "$tmp/more" && put s6-engine-c "Use engine C" proposed 1 "- replaces: s3-engine-b
 ")
-check "an untracked file counts, and a proposal replaces nothing yet" "$b
-1 decisions, 0 waiting
-rc=0" at "$tmp/more" sh -c 'sh "$1" list decided 2>&1 | grep -v s5-crlf | sed "s/^2 /1 /"' - "$tool"
+check "an untracked file counts, and a proposal replaces nothing yet" "$open
+$size
+$(line s6-engine-c proposed 1 "Use engine C")
+$crlf
+$b
+$sound
+$a
+7 decisions, 3 waiting
+rc=0" at "$tmp/more" sh "$tool" list
 
 (cd "$tmp/bad" && mkdir docs/decisions/deep && put deep/s7-x X open 1 && put Bad_Name X open 1 &&
   printf 'no title\n- status: maybe\n- date: 2026-13-01\n- replaces: s8-bad, s9-gone\n' > docs/decisions/s8-bad.md)
@@ -79,9 +87,9 @@ docs/decisions/s8-bad.md: needs \"- date:\" as YYYY-MM-DD
 docs/decisions/s8-bad.md: needs \"- status:\" open, proposed, decided or rejected
 docs/decisions/s8-bad.md: replaces itself
 docs/decisions/s8-bad.md: replaces s9-gone, which is not here
-rc=1" at "$tmp/bad" sh -c 'sh "$1" check > ../bad.out; rc=$?; LC_ALL=C sort ../bad.out; exit $rc' - "$tool"
+rc=1" at "$tmp/bad" sorted_check
 check "a file with no usable status is listed, not hidden" "$(line s8-bad maybe '?' '')
-rc=0" at "$tmp/bad" sh -c 'sh "$1" list 2>/dev/null | grep s8-bad; exit 0' - "$tool"
+rc=0" at "$tmp/bad" only s8-bad
 
 (cd "$tmp/empty" && git rm -rq docs/decisions && git commit -qm empty) || exit 2
 check "no decisions yet" "0 decisions, 0 waiting
