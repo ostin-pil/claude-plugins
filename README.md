@@ -16,7 +16,7 @@ you want, skip the rest.
 | --- | --- | --- |
 | [`lifecycle-kit`](./lifecycle-kit) | v0.1 | Session lifecycle and reporting skills on a per-project manifest: build/test-gated PR finalize, safe-under-ambiguity, session logs, and status reports (the parts built-in worktrees leave out) |
 | [`prose-mint`](./prose-mint) | v0.1 (absorbed from `ostin-pil/ProseMint`, history preserved) | Structural-tells linter for AI-flavored prose; ships the `prose-check` skill, a `/prose-check` command, and an MCP server. The plugin is `prose-mint/plugin`; the Python tool and tests sit alongside it |
-| [`knowledge-kit`](./knowledge-kit) | v0.1 | Knowledge-base skills on the same manifest: `knowledge-audit`, `issues`, `session-archive`. Ships a knowledge-skeleton template and the two git-hook templates |
+| [`knowledge-kit`](./knowledge-kit) | v0.1 | Knowledge-base skills on the same manifest: `decisions`, one file per decision, and `knowledge-audit`. Ships a knowledge-skeleton template and two git-hook templates |
 | [`motion-kit`](./motion-kit) | v0.1 | Character animation craft for games: the `motion-craft` skill (principles as games bend them, walk and arm-swing numbers, stepped and puppet motion, pose sheets, a judging rubric), an `animator` agent, a blind `motion-judge` agent, and a motion-path probe with a Godot bone-path recorder |
 
 New to the three workflow plugins? [`ADOPTING.md`](./ADOPTING.md) is the end-to-end setup flow for a repo.
@@ -82,8 +82,9 @@ prose-mint/                         # absorbed from ostin-pil/ProseMint (history
   prose_mint/ bin/ tests/ ...       # the Python tool
 knowledge-kit/
   .claude-plugin/plugin.json
-  skills/{knowledge-audit,issues,session-archive}/SKILL.md
-  bin/                              # knowledge-audit + session-archive scripts (on PATH when enabled)
+  skills/{decisions,knowledge-audit}/SKILL.md
+  bin/                              # knowledge-decisions.sh, knowledge-audit.sh (on PATH when enabled)
+  tests/                            # shell cases for the decisions script
   templates/                        # knowledge skeleton, prose-style rule, git hooks
   manifest-keys.md                  # manifest block to append in a consumer
   README.md
