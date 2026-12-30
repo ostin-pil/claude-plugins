@@ -1,11 +1,11 @@
 {
   "name": "knowledge-kit",
-  "description": "Knowledge-base skills driven by the lifecycle manifest: knowledge-audit (orphaned/stale/unpromoted check), issues (ISS-NNN tracker), and session-archive (scrubbed transcript export). Ships a knowledge-skeleton template and the two git-hook templates.",
-  "version": "0.1.0",
+  "description": "Knowledge-base skills driven by the lifecycle manifest: decisions (one file per decision, so parallel sessions never collide) and knowledge-audit (orphaned, stale, unpromoted, left open). Ships a knowledge-skeleton template and two git-hook templates.",
+  "version": "0.2.0",
   "author": {
     "name": "Costa"
   },
   "homepage": "https://github.com/ostin-pil/claude-plugins#knowledge-kit",
   "repository": "https://github.com/ostin-pil/claude-plugins",
-  "keywords": ["knowledge", "issues", "audit", "archive", "sessions", "reuse"]
+  "keywords": ["knowledge", "decisions", "audit", "sessions", "reuse"]
 }

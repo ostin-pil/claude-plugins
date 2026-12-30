@@ -51,6 +51,10 @@ jobs:
         run: sh lifecycle-kit/tests/items-test.sh
       - name: Run the session cases
         run: sh lifecycle-kit/tests/sessions-test.sh
+      - name: Run the decision cases
+        run: sh knowledge-kit/tests/decisions-test.sh
+      - name: Score the knowledge audit against its planted corpus
+        run: python3 benchmarks/knowledge/score.py
       - name: Check this repository's own work items
         run: sh lifecycle-kit/bin/lifecycle-items.sh check
 
@@ -59,6 +63,6 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Shellcheck shipped kit scripts (strict)
-        run: shellcheck lifecycle-kit/bin/*.sh lifecycle-kit/hooks/*.sh lifecycle-kit/tests/*.sh knowledge-kit/bin/*.sh
+        run: shellcheck lifecycle-kit/bin/*.sh lifecycle-kit/hooks/*.sh lifecycle-kit/tests/*.sh knowledge-kit/bin/*.sh knowledge-kit/tests/*.sh
       - name: Shellcheck benchmark harness scripts (warnings and up)
         run: find benchmarks -name '*.sh' -print0 | xargs -0 shellcheck --severity=warning

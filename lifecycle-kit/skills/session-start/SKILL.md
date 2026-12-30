@@ -21,7 +21,7 @@ and the marketplace's `ADOPTING.md` carries a setup prompt.
 
 A key in `code font` (`log_glob`, `log_dir`, `log_pattern`, `log_index`,
 `log_archive`, `branch_pattern`, `worktree_dir`, `worktree_pattern`,
-`issues_file`, `plan_doc`, `claim_command`, `work_items`) means that key's manifest value, and
+`issues_file`, `plan_doc`, `claim_command`, `work_items`, `decisions`) means that key's manifest value, and
 a `<key>` placeholder in a command is replaced by it before running. Prose that
 says `main`, `origin/main` or `feature/*` means the project's own values.
 
@@ -78,6 +78,10 @@ toward it. If absent, suggest broadly.
    on `PATH`), adding the thread's name if `$ARGUMENTS` names one. It prints
    id, topic, status, age in days and title in the project's order, and the
    counts on stderr. If it fails, say so; never report that as no items.
+   If `decisions` is set and not `none`, also run
+   `knowledge-decisions.sh list open proposed --ref <integration_ref>`
+   (knowledge-kit's). Its rows, oldest first, are what waits for the user: show the
+   count and the first three. If the command is missing, say knowledge-kit is off.
 
 5. **`plan_doc`** (unless `none`): skim it only if a follow-up refers to it,
    to disambiguate. Don't quote it.

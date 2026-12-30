@@ -33,8 +33,8 @@ That resolves and downloads the server, starts it, and exits on EOF. Then run `/
 >
 > 1. If `/session-start` isn't available, install the plugins first (see the marketplace add + install commands in the kit's ADOPTING.md).
 > 2. Inspect the repo to infer the **build command(s)**, the **test command(s)**, and a **glob that marks a code change** (e.g. `*.ts`, `*.go`, `*.py`, `*.rs`). Read whatever manifest exists: `package.json`, `Cargo.toml`, `go.mod`, `pyproject.toml`, `Package.swift`, `Makefile`, `build.gradle`. Not every project has a real build step or a real test step; when there is none, set that field to `none` rather than inventing one. Most Python libraries have no build step, and an editable or dependency install (`pip install -e .`) counts as setup rather than a build. One exception to declining a test step: a repo whose code is shell scripts with no test framework should use `shellcheck` over those scripts (for example `shellcheck scripts/*.sh`) as its test command, the conventional check for shell. If ambiguous, ask me before guessing.
-> 3. Create `.claude/lifecycle-manifest.md`: start from lifecycle-kit's `lifecycle-manifest.template.md`, then append knowledge-kit's `manifest-keys.md` block. Fill `product_name`, `build_commands`, `test_commands`, `code_globs`, `knowledge_dir`, `issues_file`, and `log_dir`. Keep the git/branch/worktree/log defaults unless this repo's conventions differ. Set every optional knob (`prose_gate`, `code_reviewer`, `plan_doc`, `subpkg_guard`, and all `archive_*`) to `none` unless the repo already has that thing. Wire `prose_gate` to prose-mint only if I want the prose gate enforced.
-> 4. Ask me whether to copy the optional knowledge-kit templates: the `knowledge/` skeleton (routing README + empty `issues.md`/`open-decisions.md`), the generic `prose-style` rule into `.claude/rules/`, and the two git hooks into `.git/hooks/` (`chmod +x` them). Only copy what I confirm and what doesn't already exist.
+> 3. Create `.claude/lifecycle-manifest.md`: start from lifecycle-kit's `lifecycle-manifest.template.md`, then append knowledge-kit's `manifest-keys.md` block. Fill `product_name`, `build_commands`, `test_commands`, `code_globs`, `knowledge_dir`, and `log_dir`. Keep the git/branch/worktree/log defaults unless this repo's conventions differ. Set every optional knob (`prose_gate`, `code_reviewer`, `plan_doc`, `subpkg_guard`, and `issues_file`) to `none` unless the repo already has that thing. Wire `prose_gate` to prose-mint only if I want the prose gate enforced. Ask me whether to set `decisions` and `work_items` to directories; both are off by default.
+> 4. Ask me whether to copy the optional knowledge-kit templates: the `knowledge/` skeleton (a routing README), the generic `prose-style` rule into `.claude/rules/`, and the two git hooks into `.git/hooks/` (`chmod +x` them). Only copy what I confirm and what doesn't already exist.
 > 5. Set `forge` from `git remote -v`: `github` for a GitHub remote, `forgejo` for Forgejo or Gitea (which also needs `forge_url` and `forge_repo`). With no remote by choice, set `forge: none`, `requires_remote: false`, and `integration_ref` to the local main branch; sessions then merge locally.
 > 6. Show me the resulting `.claude/lifecycle-manifest.md` and a one-line summary of what you set, what you copied, and what I should review. Don't commit anything until I've reviewed it.
 
@@ -46,7 +46,7 @@ If you'd rather do it by hand:
    `.claude/lifecycle-manifest.md`, then append the YAML block from
    `knowledge-kit/manifest-keys.md` inside the same fence.
 2. Edit `product_name`, `build_commands`, `test_commands`, `code_globs`,
-   `knowledge_dir`, `issues_file`. The rest of the defaults suit most GitHub
+   `knowledge_dir`. The rest of the defaults suit most GitHub
    projects.
 3. Optional: copy `knowledge-kit/templates/knowledge/` to `./knowledge/`, the
    `prose-style` rule to `.claude/rules/`, and the git hooks to `.git/hooks/`
@@ -58,7 +58,7 @@ If you'd rather do it by hand:
 | --- | --- | --- |
 | lifecycle-kit | `.claude/lifecycle-manifest.md` with `product_name`, `build_commands`, `test_commands`, `code_globs`; a forge (`github`, `forgejo` or `none`) | tune git/branch/log keys |
 | prose-mint | nothing | a `.prose-mint.toml` for per-repo scope and thresholds |
-| knowledge-kit | the `knowledge_*` / `issues_file` keys appended to the manifest | the `knowledge/` skeleton, the prose-style rule, the git hooks, the `archive_*` keys |
+| knowledge-kit | the `knowledge_*` keys appended to the manifest | a `decisions` directory, the `knowledge/` skeleton, the prose-style rule, the git hooks |
 
 ## Preconditions
 

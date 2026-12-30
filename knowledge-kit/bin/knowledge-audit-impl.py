@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
 """Audit the knowledge base for reuse health.
 
-Three checks over the tracked Markdown in the repo:
+Four checks over the tracked Markdown in the repo:
   1. Orphaned docs   — knowledge/ and research/ docs no other file references.
   2. Stale docs      — docs with no commit in the last N days (git, not mtime).
   3. Unpromoted      — recent session logs whose "Decisions worth remembering"
-                       section is not yet reflected under the decisions dir.
+                       section is not yet reflected anywhere durable.
+  4. Left open       — decisions that have waited for an answer for N days.
+
+Session logs, decisions and work items are records that nothing is expected to
+cite, so they are never called orphaned or stale, wherever they are kept. A log
+does not count as a durable home either, or a project that keeps its logs inside
+the knowledge folder would see every session as promoted by its own log.
 
 Prints a one-page Markdown health report to stdout. Read-only: it never edits,
 promotes, or deletes anything. Stdlib + git only.
@@ -14,7 +20,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
-import os
+import posixpath
 import re
 import subprocess
 import sys
@@ -29,7 +35,8 @@ DATED = re.compile(r"\d{4}-\d{2}(-\d{2})?")
 
 def git(root, *args):
     return subprocess.run(["git", "-C", str(root), *args],
-                          capture_output=True, text=True, check=False).stdout
+                          capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", check=False).stdout
 
 
 def tracked_md(root):
@@ -71,6 +78,21 @@ def decision_bullets(text):
     return out
 
 
+def field(text, key):
+    """A `- key: value` line under the title, up to the blank line that ends them."""
+    started = False
+    for ln in text.splitlines()[1:]:
+        if not ln.strip():
+            if started:
+                break
+            continue
+        m = re.match(r"- ([a-z_]+):\s*(.*?)\s*$", ln)
+        started = started or bool(m)
+        if m and m.group(1) == key:
+            return m.group(2)
+    return ""
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Audit the knowledge base for reuse health.")
     ap.add_argument("--root", default=None, help="repo root (default: git toplevel)")
@@ -79,7 +101,13 @@ def main(argv=None):
     ap.add_argument("--log-dir", default="sessions")
     ap.add_argument("--stale-days", type=int, default=90)
     ap.add_argument("--recent-logs", type=int, default=8)
+    ap.add_argument("--decisions-dir", default="none", help="one file per decision, or none")
+    ap.add_argument("--items-dir", default="none", help="lifecycle-kit's work items, or none")
+    ap.add_argument("--open-days", type=int, default=14)
     args = ap.parse_args(argv)
+    # A redirected stdout on Windows takes the locale's encoding, which has no em dash.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
 
     root = Path(args.root) if args.root else Path(git(Path.cwd(), "rev-parse", "--show-toplevel").strip() or ".")
     today = datetime.date.today()
@@ -97,19 +125,26 @@ def main(argv=None):
     link_refs = set()
     link_re = re.compile(r"\]\(([^)\s#]+)")
     for citer, text in texts.items():
-        base = os.path.dirname(citer)
+        base = posixpath.dirname(citer)
         for m in link_re.finditer(text):
-            tgt = m.group(1).split("#")[0].lstrip("./").rstrip("/")
+            tgt = m.group(1).split("#")[0].rstrip("/")
             if not tgt or "://" in tgt:
                 continue
-            resolved = os.path.normpath(os.path.join(base, tgt)) if base else os.path.normpath(tgt)
-            for form in (tgt, resolved):
+            # git prints forward slashes everywhere, so resolve them that way on Windows too.
+            resolved = posixpath.normpath(posixpath.join(base, tgt))
+            for form in (posixpath.normpath(tgt), resolved):
                 if form != citer:
                     link_refs.add(form)
 
+    def folder(name):
+        return "" if name in ("", "none") else name.rstrip("/") + "/"
+
+    log_pref, decision_pref = folder(args.log_dir), folder(args.decisions_dir)
+    records = tuple(p for p in (log_pref, decision_pref, folder(args.items_dir)) if p)
+
     def candidates(top):
         pref = top.rstrip("/") + "/"
-        return [r for r in all_md if r.startswith(pref)
+        return [r for r in all_md if r.startswith(pref) and not r.startswith(records)
                 and Path(r).name not in ENTRY_POINTS and "/fixtures/" not in r]
 
     know = candidates(args.knowledge_dir)
@@ -144,11 +179,14 @@ def main(argv=None):
                 stale[label].append((rel, note))
 
     # unpromoted learnings from recent session logs
-    log_pref = args.log_dir.rstrip("/") + "/"
     logs = sorted(r for r in all_md
-                  if r.startswith(log_pref) and "/archive/" not in r and SESSION_N.search(r))
+                  if log_pref and r.startswith(log_pref) and "/archive/" not in r and SESSION_N.search(r))
     know_text = "\n".join(t for r, t in texts.items()
-                          if r.startswith(args.knowledge_dir.rstrip("/") + "/"))
+                          if r.startswith(args.knowledge_dir.rstrip("/") + "/")
+                          and not r.startswith(log_pref or "\0"))
+    decisions = {r: texts[r] for r in all_md
+                 if decision_pref and r.startswith(decision_pref) and Path(r).name not in ENTRY_POINTS}
+    decided_in = {m.group(1) for r in decisions if (m := re.match(r"s(\d+)-", Path(r).name))}
     unpromoted = []
     for rel in logs[-args.recent_logs:]:
         m = SESSION_N.search(rel)
@@ -156,10 +194,22 @@ def main(argv=None):
         bullets = decision_bullets(texts[rel])
         if not bullets:
             continue
-        # "promoted" proxy: the session number appears somewhere durable under knowledge/
-        referenced = bool(re.search(rf"session[ \-]?{n}\b", know_text, re.IGNORECASE))
+        # "promoted" proxy: the session wrote a decision, or its number appears
+        # somewhere durable under knowledge/
+        referenced = n in decided_in or bool(re.search(rf"session[ \-]?{n}\b", know_text, re.IGNORECASE))
         if not referenced:
             unpromoted.append((n, rel, bullets))
+
+    left_open = []
+    for rel, text in decisions.items():
+        status, when = field(text, "status"), field(text, "date")
+        try:
+            waited = (today - datetime.date.fromisoformat(when)).days
+        except ValueError:
+            continue  # knowledge-decisions.sh check reports a bad date
+        if status in ("open", "proposed") and waited >= args.open_days:
+            title = text.splitlines()[0].lstrip("# ").strip() if text else ""
+            left_open.append((waited, rel, status, title))
 
     # --- report ---
     out = [f"# Knowledge audit — {today.isoformat()}", ""]
@@ -207,8 +257,16 @@ def main(argv=None):
         for b in bullets[:12]:
             out.append(b if b.lstrip().startswith(("-", "*", "1", "2", "3", "4", "5", "6", "7", "8", "9")) else f"- {b}")
     out.append("")
-    out.append("_A learning that is multi-session or cross-project belongs in a durable doc "
-               "(an `OD-NNN` in open-decisions, an issue, or a knowledge doc), not only the log._")
+    out.append("_A learning that is multi-session or cross-project belongs in a durable place "
+               "(a decision, or a knowledge doc), not only the log._")
+
+    if decision_pref:
+        out.append("")
+        out.append(f"## Decisions left open ({args.open_days}+ days)")
+        for waited, rel, status, title in sorted(left_open, reverse=True):
+            out.append(f"- `{rel}` — {status} for {waited}d: {title}")
+        if not left_open:
+            out.append("- none")
 
     print("\n".join(out))
     return 0
